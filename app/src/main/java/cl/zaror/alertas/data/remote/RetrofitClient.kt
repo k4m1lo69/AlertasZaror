@@ -5,7 +5,11 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
 
-    private const val BASE_URL = "http://192.168.0.13:8080/"
+    /**
+     * Backend propio. Se accede por localhost gracias al túnel USB:
+     * `adb reverse tcp:8080 tcp:8080` (celular físico o emulador).
+     */
+    private const val BASE_URL = "http://localhost:8080/"
 
     private val retrofit: Retrofit by lazy {
         Retrofit.Builder()
