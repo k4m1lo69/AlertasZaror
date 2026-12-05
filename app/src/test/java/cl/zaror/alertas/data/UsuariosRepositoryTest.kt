@@ -1,5 +1,7 @@
 package cl.zaror.alertas.data
 
+import cl.zaror.alertas.domain.PoliticaBloqueo
+import cl.zaror.alertas.domain.Seguridad
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -88,6 +90,50 @@ class UsuariosRepositoryTest {
 
         assertTrue(resultado is ResultadoAuth.Bloqueado)
         assertTrue((resultado as ResultadoAuth.Bloqueado).segundos > 0)
+    }
+
+    @Test
+    fun autenticarConClaveIncorrectaAlLlegarAlMaximoBloqueaLaCuenta() = runTest {
+        val usuario = registrarYObtener("Clave1234")
+            .copy(intentosFallidos = PoliticaBloqueo.MAX_INTENTOS - 1)
+        coEvery { dao.buscarPorTelefono("912345678") } returns usuario
+
+        val resultado = repositorio.autenticar("912345678", "Otra5678", ahora = 1000L)
+
+        assertTrue(resultado is ResultadoAuth.Bloqueado)
+        assertEquals(PoliticaBloqueo.DURACION_MS / 1000, (resultado as ResultadoAuth.Bloqueado).segundos)
+        coVerify { dao.actualizarIntentos(usuario.id, 0, 1000L + PoliticaBloqueo.DURACION_MS) }
+    }
+
+    @Test
+    fun autenticarCorrectaReiniciaLosIntentosFallidos() = runTest {
+        val usuario = registrarYObtener("Clave1234").copy(intentosFallidos = 3)
+        coEvery { dao.buscarPorTelefono("912345678") } returns usuario
+
+        val resultado = repositorio.autenticar("912345678", "Clave1234", ahora = 1000L)
+
+        assertTrue(resultado is ResultadoAuth.Exito)
+        coVerify { dao.actualizarIntentos(usuario.id, 0, 0L) }
+    }
+
+    @Test
+    fun autenticarConHashAntiguoLoActualizaALaVersionActual() = runTest {
+        val sal = Seguridad.generarSal()
+        val usuario = UsuarioEntity(
+            id = 7,
+            nombre = "Ana",
+            telefono = "912345678",
+            direccion = "Calle 1",
+            claveHash = Seguridad.hashear("Clave1234", sal, 1),
+            sal = sal,
+            versionHash = 1
+        )
+        coEvery { dao.buscarPorTelefono("912345678") } returns usuario
+
+        val resultado = repositorio.autenticar("912345678", "Clave1234", ahora = 1000L)
+
+        assertTrue(resultado is ResultadoAuth.Exito)
+        coVerify { dao.actualizarHash(7, any(), any(), Seguridad.VERSION_ACTUAL) }
     }
 
     @Test
