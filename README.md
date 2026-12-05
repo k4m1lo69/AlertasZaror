@@ -7,7 +7,7 @@ App Android para la gestión de alarmas comunitarias de la Junta de Vecinos Pobl
 
 ## Arquitectura
 - **App Android** (Kotlin, Jetpack Compose) con MVVM: `data` (Room, repositorios, Retrofit), `domain` (validaciones, roles y permisos), `viewmodel` y `ui`.
-- **Backend** (`backend/`, Spring Boot 3 y Java 21) con Spring Security y JWT, y persistencia en Oracle.
+- **Backend** (`backend/`, Spring Boot 4.1.2 y Java 17) con Spring Security y JWT, y persistencia en Oracle.
 - **Persistencia local** con Room (copia de las alertas y contactos) y DataStore (sesión y token).
 - **API externa**: Open-Meteo para mostrar el clima en la pantalla de nueva alerta.
 
@@ -44,6 +44,10 @@ El rol viaja en el token JWT. Un cambio de rol se aplica la próxima vez que la 
 - `/api/alertas`: crear, listar, `PATCH /{id}/estado` y `DELETE /{id}`.
 - `GET /api/salud/bd`: estado de la base de datos (solo administrador).
 
+**Endpoints externos (consumidos con Retrofit):**
+- Open-Meteo (clima actual): `GET https://api.open-meteo.com/v1/forecast`, con latitud, longitud y variables actuales.
+- Nominatim de OpenStreetMap (dirección a partir de coordenadas): `GET https://nominatim.openstreetmap.org/reverse`, con `lat` y `lon`.
+
 ## Requisitos
 Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, Android SDK 36 y conexión a internet en la primera sincronización. El backend necesita acceso a la base Oracle con su wallet.
 
@@ -52,7 +56,7 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 2. **Base de datos**: ejecutar los scripts de `backend/db/` en orden numérico.
 3. **Backend** (PowerShell, desde la carpeta `backend`), con las variables `DB_ALIAS`, `DB_WALLET_DIR`, `DB_USER` y `DB_PASSWORD` definidas en la sesión: `.\mvnw.cmd spring-boot:run`
    > Nota: en Windows, DB_WALLET_DIR debe usar barras normales (/), por ejemplo C:/Users/usuario/Downloads/Wallet_DuocUc2. Con \ el driver de Oracle falla con ORA-12261.
-4. **App**: abrir la raíz en Android Studio, esperar el Gradle Sync y ejecutar en un emulador. El emulador alcanza el backend local por `10.0.2.2`. Para un teléfono físico, la URL base en `RetrofitClient` debe apuntar a una dirección alcanzable desde el teléfono.
+4. **App** (celular físico o emulador): abrir la raíz en Android Studio, esperar el Gradle Sync y conectar el celular por USB con la depuración USB activada. La app usa `http://localhost:8080/` como URL del backend, por lo que, con el backend ya corriendo, se debe abrir el túnel USB con `adb reverse tcp:8080 tcp:8080` (adb está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). Comprobar el dispositivo con `adb devices` y repetir el comando si se reconecta el cable. Luego ejecutar la app.
 
 ## Pruebas y cobertura
 - Backend: `cd backend` y luego `.\mvnw.cmd test`. Las pruebas de integración con Oracle se omiten si no hay variables de base de datos.
