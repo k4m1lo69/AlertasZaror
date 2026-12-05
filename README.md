@@ -73,3 +73,12 @@ Si Gradle indica que no encuentra el SDK, falta el archivo `local.properties`, q
 
 ## Seguimiento del trabajo
 Planificación y seguimiento con GitHub (no se usó Trello): historial de commits, ramas por funcionalidad y Pull Requests, visibles en https://github.com/k4m1lo69/AlertasZaror/pulls y en la pestaña Commits.
+
+## Evidencia de trabajo individual
+El proyecto se inició en equipo y la Evaluación Final Transversal se entrega de forma individual. Los compañeros de la etapa inicial (Diego Alejandro González, Emanuel Orellana, Mika y revargasg) ya no participan del proyecto. La autoría por persona se comprueba con:
+
+```
+git shortlog -sn HEAD
+```
+
+El archivo `.mailmap` unifica las dos identidades de Git de Camilo Andrés Contreras Silva (`K4m1lo69` y `Camilo Contreras`) en una sola.
