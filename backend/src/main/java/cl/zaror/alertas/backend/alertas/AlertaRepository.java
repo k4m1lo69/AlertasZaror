@@ -45,12 +45,18 @@ public class AlertaRepository {
         this.jdbc = jdbc;
     }
 
-    /** Crea una alerta ACTIVA (estado y fecha los pone la base) y devuelve su id. */
-    public long crear(long usuarioId, String tipo, String descripcion, String ubicacion, String fotoUri) {
+    /**
+     * Crea una alerta ACTIVA (estado y fecha los pone la base) y devuelve su id.
+     * La clave de idempotencia es opcional; la restricción UNIQUE de la base impide repetirla,
+     * incluso con solicitudes simultáneas (lanza DuplicateKeyException).
+     */
+    public long crear(long usuarioId, String tipo, String descripcion, String ubicacion, String fotoUri,
+            String clave) {
         KeyHolder llaves = new GeneratedKeyHolder();
         jdbc.update(conexion -> {
             PreparedStatement ps = conexion.prepareStatement(
-                    "INSERT INTO ALERTAS (USUARIO_ID, TIPO, DESCRIPCION, UBICACION, FOTO_URI) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO ALERTAS (USUARIO_ID, TIPO, DESCRIPCION, UBICACION, FOTO_URI, CLAVE_IDEMPOTENCIA) "
+                            + "VALUES (?, ?, ?, ?, ?, ?)",
                     new String[] {"ID"});
             ps.setLong(1, usuarioId);
             ps.setString(2, tipo);
@@ -61,6 +67,11 @@ public class AlertaRepository {
             } else {
                 ps.setString(5, fotoUri);
             }
+            if (clave == null) {
+                ps.setNull(6, Types.VARCHAR);
+            } else {
+                ps.setString(6, clave);
+            }
             return ps;
         }, llaves);
         return llaves.getKey().longValue();
@@ -69,6 +80,13 @@ public class AlertaRepository {
     public Optional<Alerta> buscarPorId(long id) {
         List<Alerta> lista = jdbc.query(
                 CONSULTA_BASE + "WHERE a.ID = ?", MAPEADOR, id);
+        return lista.stream().findFirst();
+    }
+
+    /** Busca la alerta creada con una clave de idempotencia. */
+    public Optional<Alerta> buscarPorClave(String clave) {
+        List<Alerta> lista = jdbc.query(
+                CONSULTA_BASE + "WHERE a.CLAVE_IDEMPOTENCIA = ?", MAPEADOR, clave);
         return lista.stream().findFirst();
     }
 
@@ -111,6 +129,7 @@ public class AlertaRepository {
                     ps.setLong(2, id);
                 });
     }
+
     public void eliminar(long id) {
         jdbc.update("DELETE FROM ALERTAS WHERE ID = ?", id);
     }
