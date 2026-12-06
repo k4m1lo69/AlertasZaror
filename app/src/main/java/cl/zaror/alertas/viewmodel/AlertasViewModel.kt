@@ -51,13 +51,16 @@ class AlertasViewModel(
      * Crea una alerta identificando siempre al usuario de la sesión.
      * Ignora un segundo envío mientras hay uno en curso. Si falla y el usuario reintenta con los
      * mismos datos, se reutiliza la clave y el servidor no crea una alerta duplicada.
+     * [onExito] se llama solo cuando el servidor guardó la alerta: la pantalla puede cerrar el
+     * formulario entonces, y conservar lo escrito si el envío falla.
      */
     fun registrarAlerta(
         usuario: UsuarioSesion,
         tipo: String,
         descripcion: String,
         ubicacion: String,
-        fotoUri: String? = null
+        fotoUri: String? = null,
+        onExito: () -> Unit = {}
     ) {
         if (enviandoAlerta) return
         enviandoAlerta = true
@@ -77,6 +80,7 @@ class AlertasViewModel(
                     clave
                 )
                 claveDeAlerta.operacionCompletada()
+                onExito()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
