@@ -41,7 +41,7 @@ El rol viaja en el token JWT. Un cambio de rol se aplica la próxima vez que la 
 ## Endpoints principales (backend)
 - `/api/auth`: registro, inicio de sesión, `GET /api/auth/yo`, `PATCH /api/auth/perfil`, `POST /api/auth/cambiar-clave`.
 - `/api/admin` (solo administrador): `GET /usuarios?estado=`, `GET /cuadras`, `POST /usuarios/{id}/aprobar`, `POST /usuarios/{id}/rechazar`, `PATCH /usuarios/{id}/rol`, `POST /usuarios/{id}/restablecer-clave`.
-- `/api/alertas`: crear, listar, `PATCH /{id}/estado` y `DELETE /{id}`.
+- `/api/alertas`: crear (con el encabezado opcional `Idempotency-Key`), listar, `PATCH /{id}/estado` y `DELETE /{id}`.
 - `GET /api/salud/bd`: estado de la base de datos (solo administrador).
 
 **Endpoints externos (consumidos con Retrofit):**
@@ -70,6 +70,9 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 
 ## Solución de problemas
 Si Gradle indica que no encuentra el SDK, falta el archivo `local.properties`, que es específico de cada equipo y no se versiona. Android Studio lo crea al abrir el proyecto. Si no, créalo en la raíz con `sdk.dir=C\:\\Users\\USUARIO\\AppData\\Local\\Android\\Sdk`.
+
+## Idempotencia al crear alertas
+`POST /api/alertas` acepta el encabezado `Idempotency-Key`. La app genera una clave por alerta y la reutiliza en los reintentos; el servidor la guarda en `ALERTAS.CLAVE_IDEMPOTENCIA`, que tiene restricción `UNIQUE`. Repetir la solicitud con la misma clave y los mismos datos devuelve la alerta ya creada; con datos distintos responde 409. La migración está en `backend/db/04_idempotencia.sql` (antes crea un respaldo de la tabla): una base ya instalada debe ejecutarla antes de iniciar el backend.
 
 ## Seguimiento del trabajo
 Planificación y seguimiento con GitHub (no se usó Trello): historial de commits, ramas por funcionalidad y Pull Requests, visibles en https://github.com/k4m1lo69/AlertasZaror/pulls y en la pestaña Commits.
