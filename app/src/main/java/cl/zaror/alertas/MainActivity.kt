@@ -261,9 +261,9 @@ fun AlertasApp(
                         tipo = tipo,
                         descripcion = descripcion,
                         ubicacion = ubicacion,
-                        fotoUri = fotoUri
+                        fotoUri = fotoUri,
+                        onExito = { if (pantalla == "Nueva") pantalla = "Alertas" }
                     )
-                    pantalla = "Alertas"
                 }
 
                 "Falla" -> ReporteFallaScreen(
@@ -273,9 +273,9 @@ fun AlertasApp(
                         usuario = usuario,
                         tipo = "Falla de alarma",
                         descripcion = "[$tipoFalla] $descripcion",
-                        ubicacion = equipo
+                        ubicacion = equipo,
+                        onExito = { if (pantalla == "Falla") pantalla = "Alertas" }
                     )
-                    pantalla = "Alertas"
                 }
 
                 "Cuenta" -> CuentaScreen(
