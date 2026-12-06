@@ -94,7 +94,7 @@ class AlertasViewModelTest {
     @Test
     fun registrarAlertaIdentificaAlUsuarioDeLaSesion() = runTest {
         val capturada = slot<Alerta>()
-        coEvery { repositorio.guardarAlerta(capture(capturada)) } just Runs
+        coEvery { repositorio.guardarAlerta(capture(capturada), any()) } just Runs
         val vm = AlertasViewModel(repositorio)
 
         vm.registrarAlerta(usuario(Rol.VECINO), "Robo", "Descripcion", "Calle 5", "content://foto")

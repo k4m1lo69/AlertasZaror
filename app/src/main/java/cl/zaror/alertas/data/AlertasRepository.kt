@@ -47,9 +47,14 @@ class AlertasRepository(
         alertaDao.eliminarFueraDe(entidades.map { it.id })
     }
 
-    suspend fun guardarAlerta(alerta: Alerta) {
+    /**
+     * Crea la alerta en el servidor. La clave de idempotencia identifica esta operación: si se
+     * reintenta con la misma clave, el servidor devuelve la alerta ya creada en lugar de otra.
+     */
+    suspend fun guardarAlerta(alerta: Alerta, claveIdempotencia: String) {
         val creada = api.crear(
             cabecera(),
+            claveIdempotencia,
             AlertaRequest(
                 tipo = MapeoAlertas.tipoAServidor(alerta.tipo),
                 descripcion = alerta.descripcion,
