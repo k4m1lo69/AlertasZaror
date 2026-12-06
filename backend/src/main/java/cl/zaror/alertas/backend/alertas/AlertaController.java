@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,10 +29,12 @@ public class AlertaController {
         this.servicio = servicio;
     }
 
+    /** El encabezado Idempotency-Key es opcional: con él, repetir la solicitud no crea otra alerta. */
     @PostMapping
     public ResponseEntity<AlertaResponse> crear(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "Idempotency-Key", required = false) String clave,
             @RequestBody AlertaRequest solicitud) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(idDe(jwt), solicitud));
+        return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(idDe(jwt), solicitud, clave));
     }
 
     @GetMapping

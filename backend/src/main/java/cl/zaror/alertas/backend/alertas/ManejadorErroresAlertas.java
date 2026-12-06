@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.AccesoDenegadoException;
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.AlertaNoEncontradaException;
+import cl.zaror.alertas.backend.alertas.AlertaExcepciones.ClaveReutilizadaException;
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.EstadoInvalidoException;
 
 /** Los errores de validación (400) los maneja el ManejadorErrores de auth. */
@@ -27,6 +28,11 @@ public class ManejadorErroresAlertas {
 
     @ExceptionHandler(EstadoInvalidoException.class)
     public ResponseEntity<Map<String, Object>> estadoInvalido(EstadoInvalidoException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(ClaveReutilizadaException.class)
+    public ResponseEntity<Map<String, Object>> claveReutilizada(ClaveReutilizadaException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 }
