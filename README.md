@@ -74,6 +74,27 @@ Si Gradle indica que no encuentra el SDK, falta el archivo `local.properties`, q
 ## Idempotencia al crear alertas
 `POST /api/alertas` acepta el encabezado `Idempotency-Key`. La app genera una clave por alerta y la reutiliza en los reintentos; el servidor la guarda en `ALERTAS.CLAVE_IDEMPOTENCIA`, que tiene restricción `UNIQUE`. Repetir la solicitud con la misma clave y los mismos datos devuelve la alerta ya creada; con datos distintos responde 409. La migración está en `backend/db/04_idempotencia.sql` (antes crea un respaldo de la tabla): una base ya instalada debe ejecutarla antes de iniciar el backend.
 
+## Respaldo y restauración de la base de datos (Oracle)
+Los usuarios, alertas y contactos solo viven en Oracle: Git guarda el código, no los datos.
+
+Antes de cambiar el esquema (por ejemplo `04_idempotencia.sql`) se copia la tabla afectada:
+
+```sql
+CREATE TABLE ALERTAS_RESPALDO_PREVIO AS SELECT * FROM ALERTAS;
+```
+
+Para comprobar que una copia se puede restaurar, se vuelca en una tabla vacía y se compara con el original sin reemplazar nada:
+
+```sql
+CREATE TABLE TABLA_RESTAURADA AS SELECT * FROM TABLA_ORIGINAL WHERE 1 = 0;
+INSERT INTO TABLA_RESTAURADA SELECT * FROM TABLA_RESPALDO;
+SELECT COUNT(*) FROM (SELECT * FROM TABLA_ORIGINAL MINUS SELECT * FROM TABLA_RESTAURADA);
+```
+
+Si la última consulta devuelve 0, la copia es fiel. Prueba realizada el 7 de diciembre de 2026 con `USUARIOS` (4 filas): la copia y la restauración quedaron con 4 filas y 0 diferencias.
+
+Limitaciones: estas copias están en la misma base, así que no cubren la pérdida de la base completa (regla 3-2-1). Para eso falta exportar las tablas (Data Pump o la exportación de SQL Developer) a un archivo guardado fuera del servidor y revisar los respaldos automáticos de la base en la consola de Oracle Cloud. Ninguna de las dos cosas está configurada ni probada todavía en este proyecto.
+
 ## Seguimiento del trabajo
 Planificación y seguimiento con GitHub (no se usó Trello): historial de commits, ramas por funcionalidad y Pull Requests, visibles en https://github.com/k4m1lo69/AlertasZaror/pulls y en la pestaña Commits.
 
