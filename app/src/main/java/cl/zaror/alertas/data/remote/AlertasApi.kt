@@ -37,9 +37,11 @@ data class AlertaResponse(
 /** Endpoints propios del microservicio de alertas (Spring Boot). Todos requieren token. */
 interface AlertasApi {
 
+    /** La clave de idempotencia evita que un reintento cree la misma alerta dos veces. */
     @POST("api/alertas")
     suspend fun crear(
         @Header("Authorization") autorizacion: String,
+        @Header("Idempotency-Key") claveIdempotencia: String,
         @Body datos: AlertaRequest
     ): AlertaResponse
 

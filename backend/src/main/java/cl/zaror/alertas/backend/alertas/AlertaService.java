@@ -4,11 +4,14 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.AccesoDenegadoException;
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.AlertaNoEncontradaException;
+import cl.zaror.alertas.backend.alertas.AlertaExcepciones.ClaveReutilizadaException;
 import cl.zaror.alertas.backend.alertas.AlertaExcepciones.EstadoInvalidoException;
 import cl.zaror.alertas.backend.auth.AuthExcepciones.ValidacionException;
 
@@ -19,6 +22,8 @@ import cl.zaror.alertas.backend.auth.AuthExcepciones.ValidacionException;
 @Service
 public class AlertaService {
 
+    private static final String PATRON_CLAVE = "[A-Za-z0-9-]{8,64}";
+
     private final AlertaRepository alertas;
     private final Clock reloj;
 
@@ -28,17 +33,71 @@ public class AlertaService {
     }
 
     public AlertaResponse crear(long usuarioId, AlertaRequest solicitud) {
+        return crear(usuarioId, solicitud, null);
+    }
+
+    /**
+     * Crea una alerta. Si llega una clave de idempotencia ya usada con los mismos datos, devuelve
+     * la alerta original en lugar de crear otra; con datos distintos responde conflicto.
+     */
+    public AlertaResponse crear(long usuarioId, AlertaRequest solicitud, String clave) {
         Map<String, String> errores = new LinkedHashMap<>();
         agregar(errores, "tipo", ValidacionesAlerta.validarTipo(solicitud.tipo()));
         agregar(errores, "descripcion", ValidacionesAlerta.validarDescripcion(solicitud.descripcion()));
         agregar(errores, "ubicacion", ValidacionesAlerta.validarUbicacion(solicitud.ubicacion()));
         agregar(errores, "fotoUri", ValidacionesAlerta.validarFoto(solicitud.fotoUri()));
+        agregar(errores, "idempotencyKey", validarClave(clave));
         if (!errores.isEmpty()) {
             throw new ValidacionException(errores);
         }
-        long id = alertas.crear(usuarioId, solicitud.tipo(), solicitud.descripcion().trim(),
-                solicitud.ubicacion().trim(), solicitud.fotoUri());
+        String descripcion = solicitud.descripcion().trim();
+        String ubicacion = solicitud.ubicacion().trim();
+
+        if (clave != null) {
+            Optional<Alerta> previa = alertas.buscarPorClave(clave);
+            if (previa.isPresent()) {
+                return repetida(previa.get(), usuarioId, solicitud.tipo(), descripcion, ubicacion);
+            }
+        }
+
+        long id;
+        try {
+            id = alertas.crear(usuarioId, solicitud.tipo(), descripcion, ubicacion, solicitud.fotoUri(), clave);
+        } catch (DuplicateKeyException e) {
+            // Otra solicitud con la misma clave llegó primero (la restricción UNIQUE de la base decide).
+            if (clave == null) {
+                throw e;
+            }
+            Alerta previa = alertas.buscarPorClave(clave).orElseThrow(() -> e);
+            return repetida(previa, usuarioId, solicitud.tipo(), descripcion, ubicacion);
+        }
         return AlertaResponse.desde(alertas.buscarPorId(id).orElseThrow(AlertaNoEncontradaException::new));
+    }
+
+    /**
+     * Resultado de una solicitud repetida. No se compara la foto: puede cambiar después de crear
+     * la alerta, cuando se sube la imagen.
+     */
+    private static AlertaResponse repetida(Alerta existente, long usuarioId, String tipo, String descripcion,
+            String ubicacion) {
+        boolean mismosDatos = existente.usuarioId() == usuarioId
+                && existente.tipo().equals(tipo)
+                && existente.descripcion().equals(descripcion)
+                && existente.ubicacion().equals(ubicacion);
+        if (!mismosDatos) {
+            throw new ClaveReutilizadaException();
+        }
+        return AlertaResponse.desde(existente);
+    }
+
+    private static String validarClave(String clave) {
+        if (clave == null) {
+            return null;
+        }
+        if (!clave.matches(PATRON_CLAVE)) {
+            return "La clave debe tener entre 8 y 64 caracteres (letras, números y guiones)";
+        }
+        return null;
     }
 
     public List<AlertaResponse> listar(long usuarioId, boolean esAdministrador) {

@@ -23,4 +23,11 @@ public final class AlertaExcepciones {
             super(mensaje);
         }
     }
+
+    /** La clave de idempotencia ya se usó con otros datos o por otro usuario. */
+    public static class ClaveReutilizadaException extends RuntimeException {
+        public ClaveReutilizadaException() {
+            super("La clave de idempotencia ya se usó con otros datos");
+        }
+    }
 }

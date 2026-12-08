@@ -7,7 +7,7 @@ App Android para la gestión de alarmas comunitarias de la Junta de Vecinos Pobl
 
 ## Arquitectura
 - **App Android** (Kotlin, Jetpack Compose) con MVVM: `data` (Room, repositorios, Retrofit), `domain` (validaciones, roles y permisos), `viewmodel` y `ui`.
-- **Backend** (`backend/`, Spring Boot 3 y Java 21) con Spring Security y JWT, y persistencia en Oracle.
+- **Backend** (`backend/`, Spring Boot 4.1.2 y Java 17) con Spring Security y JWT, y persistencia en Oracle.
 - **Persistencia local** con Room (copia de las alertas y contactos) y DataStore (sesión y token).
 - **API externa**: Open-Meteo para mostrar el clima en la pantalla de nueva alerta.
 
@@ -41,8 +41,12 @@ El rol viaja en el token JWT. Un cambio de rol se aplica la próxima vez que la 
 ## Endpoints principales (backend)
 - `/api/auth`: registro, inicio de sesión, `GET /api/auth/yo`, `PATCH /api/auth/perfil`, `POST /api/auth/cambiar-clave`.
 - `/api/admin` (solo administrador): `GET /usuarios?estado=`, `GET /cuadras`, `POST /usuarios/{id}/aprobar`, `POST /usuarios/{id}/rechazar`, `PATCH /usuarios/{id}/rol`, `POST /usuarios/{id}/restablecer-clave`.
-- `/api/alertas`: crear, listar, `PATCH /{id}/estado` y `DELETE /{id}`.
+- `/api/alertas`: crear (con el encabezado opcional `Idempotency-Key`), listar, `PATCH /{id}/estado` y `DELETE /{id}`.
 - `GET /api/salud/bd`: estado de la base de datos (solo administrador).
+
+**Endpoints externos (consumidos con Retrofit):**
+- Open-Meteo (clima actual): `GET https://api.open-meteo.com/v1/forecast`, con latitud, longitud y variables actuales.
+- Nominatim de OpenStreetMap (dirección a partir de coordenadas): `GET https://nominatim.openstreetmap.org/reverse`, con `lat` y `lon`.
 
 ## Requisitos
 Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, Android SDK 36 y conexión a internet en la primera sincronización. El backend necesita acceso a la base Oracle con su wallet.
@@ -52,7 +56,7 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 2. **Base de datos**: ejecutar los scripts de `backend/db/` en orden numérico.
 3. **Backend** (PowerShell, desde la carpeta `backend`), con las variables `DB_ALIAS`, `DB_WALLET_DIR`, `DB_USER` y `DB_PASSWORD` definidas en la sesión: `.\mvnw.cmd spring-boot:run`
    > Nota: en Windows, DB_WALLET_DIR debe usar barras normales (/), por ejemplo C:/Users/usuario/Downloads/Wallet_DuocUc2. Con \ el driver de Oracle falla con ORA-12261.
-4. **App**: abrir la raíz en Android Studio, esperar el Gradle Sync y ejecutar en un emulador. El emulador alcanza el backend local por `10.0.2.2`. Para un teléfono físico, la URL base en `RetrofitClient` debe apuntar a una dirección alcanzable desde el teléfono.
+4. **App** (celular físico o emulador): abrir la raíz en Android Studio, esperar el Gradle Sync y conectar el celular por USB con la depuración USB activada. La app usa `http://localhost:8080/` como URL del backend, por lo que, con el backend ya corriendo, se debe abrir el túnel USB con `adb reverse tcp:8080 tcp:8080` (adb está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). Comprobar el dispositivo con `adb devices` y repetir el comando si se reconecta el cable. Luego ejecutar la app.
 
 ## Pruebas y cobertura
 - Backend: `cd backend` y luego `.\mvnw.cmd test`. Las pruebas de integración con Oracle se omiten si no hay variables de base de datos.
@@ -67,5 +71,38 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 ## Solución de problemas
 Si Gradle indica que no encuentra el SDK, falta el archivo `local.properties`, que es específico de cada equipo y no se versiona. Android Studio lo crea al abrir el proyecto. Si no, créalo en la raíz con `sdk.dir=C\:\\Users\\USUARIO\\AppData\\Local\\Android\\Sdk`.
 
+## Idempotencia al crear alertas
+`POST /api/alertas` acepta el encabezado `Idempotency-Key`. La app genera una clave por alerta y la reutiliza en los reintentos; el servidor la guarda en `ALERTAS.CLAVE_IDEMPOTENCIA`, que tiene restricción `UNIQUE`. Repetir la solicitud con la misma clave y los mismos datos devuelve la alerta ya creada; con datos distintos responde 409. La migración está en `backend/db/04_idempotencia.sql` (antes crea un respaldo de la tabla): una base ya instalada debe ejecutarla antes de iniciar el backend.
+
+## Respaldo y restauración de la base de datos (Oracle)
+Los usuarios, alertas y contactos solo viven en Oracle: Git guarda el código, no los datos.
+
+Antes de cambiar el esquema (por ejemplo `04_idempotencia.sql`) se copia la tabla afectada:
+
+```sql
+CREATE TABLE ALERTAS_RESPALDO_PREVIO AS SELECT * FROM ALERTAS;
+```
+
+Para comprobar que una copia se puede restaurar, se vuelca en una tabla vacía y se compara con el original sin reemplazar nada:
+
+```sql
+CREATE TABLE TABLA_RESTAURADA AS SELECT * FROM TABLA_ORIGINAL WHERE 1 = 0;
+INSERT INTO TABLA_RESTAURADA SELECT * FROM TABLA_RESPALDO;
+SELECT COUNT(*) FROM (SELECT * FROM TABLA_ORIGINAL MINUS SELECT * FROM TABLA_RESTAURADA);
+```
+
+Si la última consulta devuelve 0, la copia es fiel. Prueba realizada el 7 de diciembre de 2026 con `USUARIOS` (4 filas): la copia y la restauración quedaron con 4 filas y 0 diferencias.
+
+Limitaciones: estas copias están en la misma base, así que no cubren la pérdida de la base completa (regla 3-2-1). Para eso falta exportar las tablas (Data Pump o la exportación de SQL Developer) a un archivo guardado fuera del servidor y revisar los respaldos automáticos de la base en la consola de Oracle Cloud. Ninguna de las dos cosas está configurada ni probada todavía en este proyecto.
+
 ## Seguimiento del trabajo
 Planificación y seguimiento con GitHub (no se usó Trello): historial de commits, ramas por funcionalidad y Pull Requests, visibles en https://github.com/k4m1lo69/AlertasZaror/pulls y en la pestaña Commits.
+
+## Evidencia de trabajo individual
+El proyecto se inició en equipo y la Evaluación Final Transversal se entrega de forma individual. Los compañeros de la etapa inicial (Diego Alejandro González, Emanuel Orellana, Mika y revargasg) ya no participan del proyecto. La autoría por persona se comprueba con:
+
+```
+git shortlog -sn HEAD
+```
+
+El archivo `.mailmap` unifica las dos identidades de Git de Camilo Andrés Contreras Silva (`K4m1lo69` y `Camilo Contreras`) en una sola.

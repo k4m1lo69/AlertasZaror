@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cl.zaror.alertas.data.Alerta
 import cl.zaror.alertas.data.AlertasRepository
 import cl.zaror.alertas.data.remote.mensajeDeError
+import cl.zaror.alertas.domain.ClaveIdempotencia
 import cl.zaror.alertas.domain.Permisos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,10 @@ class AlertasViewModel(
 
     /** Último error al hablar con el servidor, listo para mostrarse. */
     val error: StateFlow<String?> = _error
+
+    /** Clave de idempotencia de la alerta que se está creando (se reutiliza al reintentar). */
+    private val claveDeAlerta = ClaveIdempotencia()
+    private var enviandoAlerta = false
 
     fun limpiarError() {
         _error.value = null
@@ -42,25 +47,47 @@ class AlertasViewModel(
         ejecutar { repositorio.refrescar(usuario.id) }
     }
 
-    /** Crea una alerta identificando siempre al usuario de la sesión. */
+    /**
+     * Crea una alerta identificando siempre al usuario de la sesión.
+     * Ignora un segundo envío mientras hay uno en curso. Si falla y el usuario reintenta con los
+     * mismos datos, se reutiliza la clave y el servidor no crea una alerta duplicada.
+     * [onExito] se llama solo cuando el servidor guardó la alerta: la pantalla puede cerrar el
+     * formulario entonces, y conservar lo escrito si el envío falla.
+     */
     fun registrarAlerta(
         usuario: UsuarioSesion,
         tipo: String,
         descripcion: String,
         ubicacion: String,
-        fotoUri: String? = null
+        fotoUri: String? = null,
+        onExito: () -> Unit = {}
     ) {
-        ejecutar {
-            repositorio.guardarAlerta(
-                Alerta(
-                    tipo = tipo,
-                    descripcion = descripcion,
-                    ubicacion = ubicacion,
-                    fotoUri = fotoUri,
-                    reportadaPor = usuario.nombre,
-                    usuarioId = usuario.id
+        if (enviandoAlerta) return
+        enviandoAlerta = true
+        val firma = listOf(usuario.id, tipo, descripcion.trim(), ubicacion.trim()).joinToString("|")
+        val clave = claveDeAlerta.paraOperacion(firma)
+        viewModelScope.launch {
+            try {
+                repositorio.guardarAlerta(
+                    Alerta(
+                        tipo = tipo,
+                        descripcion = descripcion,
+                        ubicacion = ubicacion,
+                        fotoUri = fotoUri,
+                        reportadaPor = usuario.nombre,
+                        usuarioId = usuario.id
+                    ),
+                    clave
                 )
-            )
+                claveDeAlerta.operacionCompletada()
+                onExito()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = mensajeDeError(e)
+            } finally {
+                enviandoAlerta = false
+            }
         }
     }
 

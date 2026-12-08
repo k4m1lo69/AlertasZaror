@@ -77,17 +77,17 @@ class AlertasRepositoryTest {
 
     @Test
     fun guardarAlertaLlamaAlServidorYGuardaLaCopia() = runTest {
-        coEvery { api.crear("Bearer abc", any()) } returns AlertaResponse(
+        coEvery { api.crear("Bearer abc", "clave-123", any()) } returns AlertaResponse(
             id = 10, usuarioId = 3, tipo = "ROBO", descripcion = "Desc", ubicacion = "Calle",
             fotoUri = null, estado = "ACTIVA", fechaHora = null, atendidaPor = null,
             fechaAtencion = null, reportadaPor = "Ana"
         )
 
         repositorio.guardarAlerta(
-            Alerta(tipo = "Robo", descripcion = "Desc", ubicacion = "Calle", fotoUri = null, reportadaPor = "Ana", usuarioId = 3)
+            Alerta(tipo = "Robo", descripcion = "Desc", ubicacion = "Calle", fotoUri = null, reportadaPor = "Ana", usuarioId = 3), "clave-123"
         )
 
-        coVerify { api.crear("Bearer abc", any()) }
+        coVerify { api.crear("Bearer abc", "clave-123", any()) }
         coVerify { dao.insertarOReemplazar(any()) }
     }
 

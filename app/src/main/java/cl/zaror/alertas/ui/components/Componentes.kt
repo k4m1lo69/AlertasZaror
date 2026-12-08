@@ -62,7 +62,7 @@ fun CampoTexto(
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
                         if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        "Mostrar u ocultar contraseña"
+                        if (visible) "Ocultar contraseña" else "Mostrar contraseña"
                     )
                 }
             } else if (valor.isNotEmpty()) {

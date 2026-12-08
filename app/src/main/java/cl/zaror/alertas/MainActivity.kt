@@ -34,6 +34,7 @@ import cl.zaror.alertas.ui.screens.NuevaAlertaScreen
 import cl.zaror.alertas.ui.screens.RegistroScreen
 import cl.zaror.alertas.ui.screens.ReporteFallaScreen
 import cl.zaror.alertas.ui.theme.AlertasZaror10Theme
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cl.zaror.alertas.viewmodel.*
 
 class MainActivity : ComponentActivity() {
@@ -261,9 +262,9 @@ fun AlertasApp(
                         tipo = tipo,
                         descripcion = descripcion,
                         ubicacion = ubicacion,
-                        fotoUri = fotoUri
+                        fotoUri = fotoUri,
+                        onExito = { if (pantalla == "Nueva") pantalla = "Alertas" }
                     )
-                    pantalla = "Alertas"
                 }
 
                 "Falla" -> ReporteFallaScreen(
@@ -273,9 +274,9 @@ fun AlertasApp(
                         usuario = usuario,
                         tipo = "Falla de alarma",
                         descripcion = "[$tipoFalla] $descripcion",
-                        ubicacion = equipo
+                        ubicacion = equipo,
+                        onExito = { if (pantalla == "Falla") pantalla = "Alertas" }
                     )
-                    pantalla = "Alertas"
                 }
 
                 "Cuenta" -> CuentaScreen(
@@ -546,18 +547,61 @@ private fun PantallaInicio(
         }
     }
 }
+
 @Composable
 private fun BotonAlarma(onClick: () -> Unit) {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val propietario = LocalLifecycleOwner.current
+
+    var animacionesActivas by remember {
+        mutableStateOf(
+            android.provider.Settings.Global.getFloat(
+                contexto.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) != 0f
+        )
+    }
+
+    DisposableEffect(propietario, contexto) {
+        val observador = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+            if (evento == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                animacionesActivas =
+                    android.provider.Settings.Global.getFloat(
+                        contexto.contentResolver,
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f
+                    ) != 0f
+            }
+        }
+
+        propietario.lifecycle.addObserver(observador)
+
+        onDispose {
+            propietario.lifecycle.removeObserver(observador)
+        }
+    }
+
     val transicion = rememberInfiniteTransition(label = "pulso")
-    val escala by transicion.animateFloat(
+
+    val escalaPulso by transicion.animateFloat(
         initialValue = 1f,
         targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            tween(800),
+            RepeatMode.Reverse
+        ),
         label = "escala"
     )
+
+    val escala = if (animacionesActivas) escalaPulso else 1f
+
     ExtendedFloatingActionButton(
         onClick = onClick,
-        modifier = Modifier.graphicsLayer { scaleX = escala; scaleY = escala },
+        modifier = Modifier.graphicsLayer {
+            scaleX = escala
+            scaleY = escala
+        },
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary
     ) {
