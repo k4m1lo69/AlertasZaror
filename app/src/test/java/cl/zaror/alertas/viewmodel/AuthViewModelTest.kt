@@ -259,6 +259,95 @@ class AuthViewModelTest {
         assertNull(vm.error.value)
     }
 
+
+    @Test
+    fun errorHttpConJsonMalFormadoUsaMensajeGenerico() = runTest {
+        coEvery { api.login(any()) } throws http(400, "{json-invalido")
+        val vm = crearVm()
+
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
+
+    @Test
+    fun errorHttpConDetalleVacioUsaMensajeGenerico() = runTest {
+        coEvery { api.login(any()) } throws http(400, """{"detalle":{}}""")
+        val vm = crearVm()
+
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
+
+    @Test
+    fun errorHttpConDetalleQueNoEsObjetoUsaMensajeGenerico() = runTest {
+        coEvery { api.login(any()) } throws http(400, """{"detalle":"texto"}""")
+        val vm = crearVm()
+
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
+
+    @Test
+    fun errorDeConexionMuestraMensajeDeRed() = runTest {
+        coEvery { api.login(any()) } throws java.net.ConnectException("conexión rechazada")
+        val vm = crearVm()
+
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("No se pudo conectar con el servidor.", vm.error.value)
+    }
+
+    @Test
+    fun excepcionSinMensajeUsaMensajeGenerico() = runTest {
+        coEvery { api.login(any()) } throws RuntimeException()
+        val vm = crearVm()
+
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Ocurrió un error al iniciar sesión.", vm.error.value)
+    }
+
+    @Test
+    fun errorHttpSinRespuestaUsaMensajeGenerico() = runTest {
+        val excepcion = mockk<HttpException>()
+        every { excepcion.response() } returns null
+        every { excepcion.code() } returns 400
+        coEvery { api.login(any()) } throws excepcion
+
+        val vm = crearVm()
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
+
+    @Test
+    fun errorHttpSinCuerpoUsaMensajeGenerico() = runTest {
+        val respuesta = mockk<Response<Any>>()
+        every { respuesta.errorBody() } returns null
+
+        val excepcion = mockk<HttpException>()
+        every { excepcion.response() } returns respuesta
+        every { excepcion.code() } returns 400
+        coEvery { api.login(any()) } throws excepcion
+
+        val vm = crearVm()
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
+
+    @Test
+    fun errorHttpConCuerpoEnBlancoUsaMensajeGenerico() = runTest {
+        coEvery { api.login(any()) } throws http(400, "   ")
+
+        val vm = crearVm()
+        vm.iniciarSesion("912345678", "x")
+
+        assertEquals("Error del servidor: 400", vm.error.value)
+    }
     // ---------- perfil y contraseña ----------
 
     @Test

@@ -59,4 +59,25 @@ class PermisosTest {
     fun listaVaciaDejaATodosComoVecinos() {
         assertEquals(Rol.VECINO, AdminsFijos.rolPara("912345678", emptySet()))
     }
+
+@Test
+    fun telefonosAdministradoresTienenFormatoValido() {
+        assertTrue(
+            AdminsFijos.TELEFONOS.all {
+                it.matches(Regex("^9\\d{8}$"))
+            }
+        )
+    }
+
+@Test
+    fun rolParaUtilizaListaPredeterminada() {
+        val telefonoNoAdmin = (0..9)
+            .map { "90000000$it" }
+            .first { it !in AdminsFijos.TELEFONOS }
+
+        assertEquals(
+            Rol.VECINO,
+            AdminsFijos.rolPara(telefonoNoAdmin)
+        )
+    }
 }

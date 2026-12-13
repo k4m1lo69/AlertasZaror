@@ -89,4 +89,11 @@ class ValidacionesUsuarioTest {
     fun confirmacionIgualNoDebeTenerError() {
         assertNull(ValidacionesUsuario.validarConfirmacion("abc123", "abc123"))
     }
+
+@Test
+    fun direccionValidaNoDebeTenerError() {
+        assertNull(
+            ValidacionesUsuario.validarDireccion("Av. Los Aromos 123")
+        )
+    }
 }
