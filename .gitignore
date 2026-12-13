@@ -22,7 +22,6 @@ local.properties
 *_RESPALDO_*
 backend/datos/
 local.properties
-keystore.properties
 
 # --- Archivos de trabajo locales ---
 *.bak*
