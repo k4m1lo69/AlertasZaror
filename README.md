@@ -64,8 +64,8 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 - Reporte de cobertura de la app: `.\gradlew.bat testDebugUnitTest createDebugUnitTestCoverageReport`. El HTML queda en `app/build/reports/coverage/test/debug/index.html`. La cobertura de lógica se mide sobre ViewModel, repositorios y dominio. Las pantallas Compose y el código generado por Room no se cubren con pruebas unitarias.
 
 ## APK firmado
-- Keystore de este proyecto: `app/zaror-release.jks` (alias `zaror`). Fue creado solo para este curso. Las contraseñas se entregan aparte al docente.
-- Las contraseñas se leen desde `keystore.properties`, que no se versiona. Debe estar en la raíz del proyecto con las claves `storeFile`, `storePassword`, `keyAlias` y `keyPassword`.
+- Keystore de este proyecto: `app/zaror-release.jks` (alias `zaror`). Fue creado solo para este curso y no se usa para publicar; por eso su configuración va versionada.
+- La configuración de firma está en `keystore.properties` (raíz del proyecto, versionado) con las claves `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Con eso `assembleRelease` firma sin pasos extra.
 - Generar el APK: `.\gradlew.bat assembleRelease`. Queda en `app/build/outputs/apk/release/`.
 
 ## Solución de problemas
