@@ -1,4 +1,4 @@
-﻿package cl.zaror.alertas.domain
+package cl.zaror.alertas.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

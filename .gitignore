@@ -23,3 +23,9 @@ local.properties
 backend/datos/
 local.properties
 keystore.properties
+
+# --- Archivos de trabajo locales ---
+*.bak*
+respaldo-cobertura-*/
+resultado-*.txt
+.kotlin/

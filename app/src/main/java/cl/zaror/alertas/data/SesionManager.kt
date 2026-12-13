@@ -1,6 +1,8 @@
 package cl.zaror.alertas.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -9,14 +11,13 @@ import kotlinx.coroutines.flow.map
 
 private val Context.sesionDataStore by preferencesDataStore(name = "sesion")
 
-/** Guarda en el teléfono qué usuario tiene la sesión iniciada. */
-class SesionManager(context: Context) {
-
-    private val almacen = context.applicationContext.sesionDataStore
+class SesionManager internal constructor(
+    private val almacen: DataStore<Preferences>
+) {
+    constructor(context: Context) : this(context.applicationContext.sesionDataStore)
 
     private val claveUsuarioId = intPreferencesKey("usuario_id")
 
-    /** Id del usuario logueado, o null si no hay sesión iniciada. */
     val usuarioId: Flow<Int?> = almacen.data.map { preferencias ->
         preferencias[claveUsuarioId]
     }

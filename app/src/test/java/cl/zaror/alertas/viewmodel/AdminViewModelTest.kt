@@ -187,4 +187,47 @@ class AdminViewModelTest {
             fabrica.create(AuthViewModel::class.java)
         }
     }
+
+    @Test
+    fun cargarSinFiltroUtilizaElFiltroPredeterminado() = runTest {
+        val vm = crearVm()
+
+        vm.cargar()
+
+        coVerify { api.usuariosPorEstado("Bearer abc", "PENDIENTE") }
+        assertFalse(vm.estado.value.cargando)
+    }
+
+    @Test
+    fun cargarPropagaLaCancelacionSinMostrarUnError() = runTest {
+        coEvery { api.usuariosPorEstado(any(), any()) } throws
+            kotlinx.coroutines.CancellationException("Prueba de cancelación")
+
+        val vm = crearVm()
+
+        vm.cargar("PENDIENTE")
+
+        assertNull(vm.estado.value.aviso)
+        assertFalse(vm.estado.value.cargando)
+    }
+
+    @Test
+    fun textoDeErrorManejaFalloAlLeerElCuerpoHttp() {
+        val cuerpo = object : ResponseBody() {
+            override fun contentType(): okhttp3.MediaType? = null
+
+            override fun contentLength(): Long = -1L
+
+            override fun source(): okio.BufferedSource {
+                throw java.io.IOException("No se pudo leer el cuerpo")
+            }
+        }
+
+        val excepcion = HttpException(Response.error<Any>(400, cuerpo))
+
+        assertEquals(
+            "Error del servidor: 400",
+            textoDeError(excepcion)
+        )
+    }
 }

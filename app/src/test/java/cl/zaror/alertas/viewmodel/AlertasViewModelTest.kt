@@ -142,4 +142,28 @@ class AlertasViewModelTest {
         vm.eliminarAlerta(usuario(Rol.ADMINISTRADOR), 4)
         coVerify { repositorio.eliminarAlerta(4) }
     }
+
+    @Test
+    fun cancelarAlertaPropagaLaCancelacion() = runTest {
+        coEvery { repositorio.cancelarPropia(any()) } throws
+            kotlinx.coroutines.CancellationException("Prueba de cancelación")
+
+        val vm = AlertasViewModel(repositorio)
+
+        vm.cancelarAlerta(usuario(Rol.VECINO), 9)
+
+        assertNull(vm.error.value)
+    }
+
+    @Test
+    fun registrarAlertaPropagaLaCancelacion() = runTest {
+        coEvery { repositorio.guardarAlerta(any(), any()) } throws
+            kotlinx.coroutines.CancellationException("Prueba de cancelación")
+
+        val vm = AlertasViewModel(repositorio)
+
+        vm.registrarAlerta(usuario(Rol.VECINO), "Robo", "Descripción", "Calle 5")
+
+        assertNull(vm.error.value)
+    }
 }

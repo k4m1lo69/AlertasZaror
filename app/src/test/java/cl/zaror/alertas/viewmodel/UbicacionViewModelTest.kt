@@ -1,4 +1,3 @@
-
 package cl.zaror.alertas.viewmodel
 
 import cl.zaror.alertas.data.ClimaRepository
@@ -10,6 +9,7 @@ import cl.zaror.alertas.data.remote.ClimaRespuesta
 import cl.zaror.alertas.data.remote.DireccionNominatim
 import cl.zaror.alertas.data.remote.GeocodingApi
 import cl.zaror.alertas.data.remote.GeocodingResponse
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -49,7 +49,6 @@ class UbicacionViewModelTest {
         }
     }
 
-    // API meteorológica falsa: evita conexiones reales durante los tests.
     private class ApiClimaFalsa : ClimaApi {
 
         override suspend fun consultarClima(
@@ -68,21 +67,35 @@ class UbicacionViewModelTest {
         }
     }
 
-    private fun crearViewModel(
-        api: GeocodingApi,
+    private fun fuenteFalsa(
         coordenadas: Coordenadas?
-    ): UbicacionViewModel {
-
-        val fuente = object : FuenteUbicacion {
+    ): FuenteUbicacion {
+        return object : FuenteUbicacion {
             override suspend fun actual(): Coordenadas? {
                 return coordenadas
             }
         }
+    }
 
+    private fun crearViewModel(
+        api: GeocodingApi,
+        fuente: FuenteUbicacion,
+        climaApi: ClimaApi = ApiClimaFalsa()
+    ): UbicacionViewModel {
         return UbicacionViewModel(
             geocoding = GeocodingRepository(api),
-            clima = ClimaRepository(ApiClimaFalsa()),
+            clima = ClimaRepository(climaApi),
             fuente = fuente
+        )
+    }
+
+    private fun apiGeocodingVacia(): GeocodingApi {
+        return ApiFalsa(
+            GeocodingResponse(
+                nombreCompleto = null,
+                direccion = null,
+                error = null
+            )
         )
     }
 
@@ -107,7 +120,7 @@ class UbicacionViewModelTest {
 
         val viewModel = crearViewModel(
             api,
-            Coordenadas(-33.5, -70.7)
+            fuenteFalsa(Coordenadas(-33.5, -70.7))
         )
 
         viewModel.buscar()
@@ -121,11 +134,10 @@ class UbicacionViewModelTest {
 
     @Test
     fun debeInformarErrorCuandoNoObtieneCoordenadas() = runTest {
-        val api = ApiFalsa(
-            GeocodingResponse(null, null, null)
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuenteFalsa(null)
         )
-
-        val viewModel = crearViewModel(api, null)
 
         viewModel.buscar()
         advanceUntilIdle()
@@ -145,7 +157,7 @@ class UbicacionViewModelTest {
 
         val viewModel = crearViewModel(
             api,
-            Coordenadas(-33.5, -70.7)
+            fuenteFalsa(Coordenadas(-33.5, -70.7))
         )
 
         viewModel.buscar()
@@ -155,7 +167,7 @@ class UbicacionViewModelTest {
     }
 
     @Test
-    fun debeInformarErrorCuandoFallaLaConexion() = runTest {
+    fun debeInformarErrorCuandoFallaLaConexionDeGeocoding() = runTest {
         val api = object : GeocodingApi {
             override suspend fun direccionDe(
                 latitud: Double,
@@ -167,7 +179,7 @@ class UbicacionViewModelTest {
 
         val viewModel = crearViewModel(
             api,
-            Coordenadas(-33.5, -70.7)
+            fuenteFalsa(Coordenadas(-33.5, -70.7))
         )
 
         viewModel.buscar()
@@ -175,4 +187,215 @@ class UbicacionViewModelTest {
 
         assertTrue(viewModel.estado.value is EstadoUbicacion.Error)
     }
+
+    @Test
+    fun debeInformarErrorCuandoFaltaPermisoDeUbicacion() = runTest {
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                throw SecurityException("Permiso denegado")
+            }
+        }
+
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuente
+        )
+
+        viewModel.buscar()
+        advanceUntilIdle()
+
+        assertEquals(
+            EstadoUbicacion.Error("Falta el permiso de ubicación"),
+            viewModel.estado.value
+        )
+    }
+
+    @Test
+    fun debeInformarErrorDeClimaCuandoNoObtieneCoordenadas() = runTest {
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuenteFalsa(null)
+        )
+
+        viewModel.consultarClima()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.estadoClima.value is EstadoClima.Error)
+    }
+
+    @Test
+    fun debeInformarErrorDeClimaCuandoFaltaPermisoDeUbicacion() = runTest {
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                throw SecurityException("Permiso denegado")
+            }
+        }
+
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuente
+        )
+
+        viewModel.consultarClima()
+        advanceUntilIdle()
+
+        assertEquals(
+            EstadoClima.Error("Falta el permiso de ubicación"),
+            viewModel.estadoClima.value
+        )
+    }
+
+    @Test
+    fun debeInformarErrorDeClimaCuandoFallaLaConexion() = runTest {
+        val apiClima = object : ClimaApi {
+            override suspend fun consultarClima(
+                latitud: Double,
+                longitud: Double,
+                variables: String,
+                zonaHoraria: String,
+                unidadViento: String,
+                unidadTemperatura: String
+            ): ClimaRespuesta {
+                throw IOException("Sin conexión")
+            }
+        }
+
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuenteFalsa(Coordenadas(-33.5, -70.7)),
+            apiClima
+        )
+
+        viewModel.consultarClima()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.estadoClima.value is EstadoClima.Error)
+    }
+
+    @Test
+    fun debeRestablecerEstadoDeDireccionAlConsumir() = runTest {
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuenteFalsa(null)
+        )
+
+        viewModel.buscar()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.estado.value is EstadoUbicacion.Error)
+
+        viewModel.consumir()
+
+        assertEquals(
+            EstadoUbicacion.Inactivo,
+            viewModel.estado.value
+        )
+    }
+
+    @Test
+    fun debeRestablecerEstadoDelClimaAlConsumir() = runTest {
+        val viewModel = crearViewModel(
+            apiGeocodingVacia(),
+            fuenteFalsa(null)
+        )
+
+        viewModel.consultarClima()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.estadoClima.value is EstadoClima.Error)
+
+        viewModel.consumirClima()
+
+        assertEquals(
+            EstadoClima.Inactivo,
+            viewModel.estadoClima.value
+        )
+    }
+
+    @Test
+    fun buscarIgnoraUnaSegundaSolicitudMientrasLaPrimeraEstaEnCurso() = runTest {
+        val coordenadas = CompletableDeferred<Coordenadas?>()
+        var llamadas = 0
+
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                llamadas++
+                return coordenadas.await()
+            }
+        }
+
+        val viewModel = crearViewModel(apiGeocodingVacia(), fuente)
+
+        viewModel.buscar()
+
+        assertEquals(EstadoUbicacion.Buscando, viewModel.estado.value)
+
+        viewModel.buscar()
+
+        assertEquals(1, llamadas)
+
+        coordenadas.complete(Coordenadas(-33.5, -70.7))
+        advanceUntilIdle()
+
+        assertEquals(1, llamadas)
+    }
+
+    @Test
+    fun consultarClimaIgnoraUnaSegundaSolicitudMientrasLaPrimeraEstaEnCurso() = runTest {
+        val coordenadas = CompletableDeferred<Coordenadas?>()
+        var llamadas = 0
+
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                llamadas++
+                return coordenadas.await()
+            }
+        }
+
+        val viewModel = crearViewModel(apiGeocodingVacia(), fuente)
+
+        viewModel.consultarClima()
+
+        assertEquals(EstadoClima.Consultando, viewModel.estadoClima.value)
+
+        viewModel.consultarClima()
+
+        assertEquals(1, llamadas)
+
+        coordenadas.complete(Coordenadas(-33.5, -70.7))
+        advanceUntilIdle()
+
+        assertEquals(1, llamadas)
+    }
+    @Test
+    fun buscarPropagaLaCancelacionSinConvertirlaEnError() = runTest {
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                throw kotlinx.coroutines.CancellationException("Prueba de cancelación")
+            }
+        }
+
+        val viewModel = crearViewModel(apiGeocodingVacia(), fuente)
+
+        viewModel.buscar()
+
+        assertEquals(EstadoUbicacion.Buscando, viewModel.estado.value)
+    }
+
+    @Test
+    fun consultarClimaPropagaLaCancelacionSinConvertirlaEnError() = runTest {
+        val fuente = object : FuenteUbicacion {
+            override suspend fun actual(): Coordenadas? {
+                throw kotlinx.coroutines.CancellationException("Prueba de cancelación")
+            }
+        }
+
+        val viewModel = crearViewModel(apiGeocodingVacia(), fuente)
+
+        viewModel.consultarClima()
+
+        assertEquals(EstadoClima.Consultando, viewModel.estadoClima.value)
+    }
 }
+
+

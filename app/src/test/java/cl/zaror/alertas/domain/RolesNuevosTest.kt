@@ -40,4 +40,12 @@ class RolesNuevosTest {
         assertEquals(Rol.VECINO, Rol.desdeServidor(null))
         assertEquals(Rol.VECINO, Rol.desdeServidor("cualquier cosa"))
     }
+
+@Test
+    fun cadaRolTieneSuEtiquetaCorrecta() {
+        assertEquals("Vecino", Rol.VECINO.etiqueta)
+        assertEquals("Coordinador de cuadra", Rol.COORDINADOR.etiqueta)
+        assertEquals("Directiva", Rol.DIRECTIVA.etiqueta)
+        assertEquals("Administrador", Rol.ADMINISTRADOR.etiqueta)
+    }
 }
