@@ -1,13 +1,13 @@
 # Alertas Zaror
 
-App Android para la gestión de alarmas comunitarias de la Junta de Vecinos Población Zaror (Cerrillos), con un microservicio Spring Boot y base de datos Oracle. Evaluación Final Transversal, DSY1105 Desarrollo de Aplicaciones Móviles, DUOC UC.
+App Android para la gestión de alarmas comunitarias de la Junta de Vecinos Población Zaror (Cerrillos), con dos microservicios Spring Boot (autenticación y alertas) y base de datos Oracle. Evaluación Final Transversal, DSY1105 Desarrollo de Aplicaciones Móviles, DUOC UC.
 
 ## Integrantes
 - Camilo Andrés Contreras Silva
 
 ## Arquitectura
 - **App Android** (Kotlin, Jetpack Compose) con MVVM: `data` (Room, repositorios, Retrofit), `domain` (validaciones, roles y permisos), `viewmodel` y `ui`.
-- **Backend** (`backend/`, Spring Boot 4.1.2 y Java 17) con Spring Security y JWT, y persistencia en Oracle.
+- **Microservicios** (`backend/`, Spring Boot 4.1.2 y Java 17): `auth-service` (puerto 8081: registro, inicio de sesión, perfil y administración de usuarios; emite el JWT) y `alertas-service` (puerto 8082: alertas y fotos; valida el mismo JWT). Ambos usan Spring Security y JWT y comparten la base Oracle y la clave `JWT_SECRET`; `alertas-service` hace un JOIN de solo lectura con `USUARIOS` para mostrar el nombre del vecino.
 - **Persistencia local** con Room (copia de las alertas y contactos) y DataStore (sesión y token).
 - **API externa**: Open-Meteo para mostrar el clima en la pantalla de nueva alerta.
 
@@ -38,11 +38,11 @@ El rol viaja en el token JWT. Un cambio de rol se aplica la próxima vez que la 
 - Selector de imágenes de la galería para adjuntar evidencia.
 - Vibración del dispositivo.
 
-## Endpoints principales (backend)
-- `/api/auth`: registro, inicio de sesión, `GET /api/auth/yo`, `PATCH /api/auth/perfil`, `POST /api/auth/cambiar-clave`.
-- `/api/admin` (solo administrador): `GET /usuarios?estado=`, `GET /cuadras`, `POST /usuarios/{id}/aprobar`, `POST /usuarios/{id}/rechazar`, `PATCH /usuarios/{id}/rol`, `POST /usuarios/{id}/restablecer-clave`.
-- `/api/alertas`: crear (con el encabezado opcional `Idempotency-Key`), listar, `PATCH /{id}/estado` y `DELETE /{id}`.
-- `GET /api/salud/bd`: estado de la base de datos (solo administrador).
+## Endpoints principales (microservicios)
+- auth-service (8081), `/api/auth`: registro, inicio de sesión, `GET /api/auth/yo`, `PATCH /api/auth/perfil`, `POST /api/auth/cambiar-clave`.
+- auth-service (8081), `/api/admin` (solo administrador): `GET /usuarios?estado=`, `GET /cuadras`, `POST /usuarios/{id}/aprobar`, `POST /usuarios/{id}/rechazar`, `PATCH /usuarios/{id}/rol`, `POST /usuarios/{id}/restablecer-clave`.
+- alertas-service (8082), `/api/alertas`: crear (con el encabezado opcional `Idempotency-Key`), listar, `PATCH /{id}/estado`, `DELETE /{id}` y `POST|GET /{id}/foto`.
+- `GET /api/salud` en ambos servicios; `GET /api/salud/bd` (estado de la base de datos, solo administrador) en auth-service.
 
 **Endpoints externos (consumidos con Retrofit):**
 - Open-Meteo (clima actual): `GET https://api.open-meteo.com/v1/forecast`, con latitud, longitud y variables actuales.
@@ -54,12 +54,12 @@ Android Studio reciente (Android Gradle Plugin 9.4.1 y Gradle 9.6.0), JDK 21, An
 ## Cómo ejecutar
 1. Clonar: `git clone https://github.com/k4m1lo69/AlertasZaror.git`
 2. **Base de datos**: ejecutar los scripts de `backend/db/` en orden numérico.
-3. **Backend** (PowerShell, desde la carpeta `backend`), con las variables `DB_ALIAS`, `DB_WALLET_DIR`, `DB_USER` y `DB_PASSWORD` definidas en la sesión: `.\mvnw.cmd spring-boot:run`
+3. **Microservicios** (dos terminales de PowerShell, cada una desde la carpeta `backend`): definir en cada una `DB_ALIAS`, `DB_WALLET_DIR`, `DB_USER`, `DB_PASSWORD` y `JWT_SECRET` (la misma en ambas) y ejecutar `.\mvnw.cmd -pl auth-service spring-boot:run` en una y `.\mvnw.cmd -pl alertas-service spring-boot:run` en la otra. Comprobar con `GET http://localhost:8081/api/salud` y `GET http://localhost:8082/api/salud`.
    > Nota: en Windows, DB_WALLET_DIR debe usar barras normales (/), por ejemplo C:/Users/usuario/Downloads/Wallet_DuocUc2. Con \ el driver de Oracle falla con ORA-12261.
-4. **App** (celular físico o emulador): abrir la raíz en Android Studio, esperar el Gradle Sync y conectar el celular por USB con la depuración USB activada. La app usa `http://localhost:8080/` como URL del backend, por lo que, con el backend ya corriendo, se debe abrir el túnel USB con `adb reverse tcp:8080 tcp:8080` (adb está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). Comprobar el dispositivo con `adb devices` y repetir el comando si se reconecta el cable. Luego ejecutar la app.
+4. **App** (celular físico o emulador): abrir la raíz en Android Studio, esperar el Gradle Sync y conectar el celular por USB con la depuración USB activada. La app usa `http://localhost:8081/` (auth-service) y `http://localhost:8082/` (alertas-service), por lo que, con los dos servicios corriendo, se deben abrir los túneles USB con `adb reverse tcp:8081 tcp:8081` y `adb reverse tcp:8082 tcp:8082` (adb está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). Comprobar el dispositivo con `adb devices` y repetir los comandos si se reconecta el cable. Luego ejecutar la app.
 
 ## Pruebas y cobertura
-- Backend: `cd backend` y luego `.\mvnw.cmd test`. Las pruebas de integración con Oracle se omiten si no hay variables de base de datos.
+- Backend: `cd backend` y luego `.\mvnw.cmd test` (corre las pruebas de los dos servicios). Las pruebas de integración con Oracle se omiten si no hay variables de base de datos.
 - App: `.\gradlew.bat testDebugUnitTest`
 - Reporte de cobertura de la app: `.\gradlew.bat testDebugUnitTest createDebugUnitTestCoverageReport`. El HTML queda en `app/build/reports/coverage/test/debug/index.html`. La cobertura de lógica se mide sobre ViewModel, repositorios y dominio. Las pantallas Compose y el código generado por Room no se cubren con pruebas unitarias.
 
