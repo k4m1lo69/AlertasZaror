@@ -6,41 +6,37 @@ import retrofit2.converter.gson.GsonConverterFactory
 object RetrofitClient {
 
     /**
-     * Backend propio. Se accede por localhost gracias al túnel USB:
-     * `adb reverse tcp:8080 tcp:8080` (celular físico o emulador).
+     * Microservicios propios. Se acceden por localhost gracias al tunel USB
+     * (celular fisico o emulador):
+     *   adb reverse tcp:8081 tcp:8081   (auth-service)
+     *   adb reverse tcp:8082 tcp:8082   (alertas-service)
      */
-    private const val BASE_URL = "http://localhost:8080/"
+    private const val AUTH_URL = "http://localhost:8081/"
+    private const val ALERTAS_URL = "http://localhost:8082/"
 
-    private val retrofit: Retrofit by lazy {
+    private fun retrofitPara(urlBase: String): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(urlBase)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-    }
 
+    /** Microservicio de autenticacion y administracion de usuarios. */
     val authApi: AuthApi by lazy {
-        retrofit.create(AuthApi::class.java)
+        retrofitPara(AUTH_URL).create(AuthApi::class.java)
     }
 
+    /** Microservicio de alertas y fotos. Valida el mismo token que emite auth-service. */
     val alertasApi: AlertasApi by lazy {
-        retrofit.create(AlertasApi::class.java)
+        retrofitPara(ALERTAS_URL).create(AlertasApi::class.java)
     }
 
     /** API externa de OpenStreetMap: otra URL base y otra instancia de Retrofit. */
     val geocodingApi: GeocodingApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://nominatim.openstreetmap.org/")
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(GeocodingApi::class.java)
+        retrofitPara("https://nominatim.openstreetmap.org/").create(GeocodingApi::class.java)
     }
 
-    /** API meteorológica Open-Meteo: instancia independiente. */
+    /** API meteorologica Open-Meteo: instancia independiente. */
     val climaApi: ClimaApi by lazy {
-        Retrofit.Builder()
-            .baseUrl("https://api.open-meteo.com/")
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ClimaApi::class.java)
+        retrofitPara("https://api.open-meteo.com/").create(ClimaApi::class.java)
     }
 }
