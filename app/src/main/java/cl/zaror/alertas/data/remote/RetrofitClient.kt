@@ -6,13 +6,16 @@ import retrofit2.converter.gson.GsonConverterFactory
 object RetrofitClient {
 
     /**
-     * Microservicios propios. Se acceden por localhost gracias al tunel USB
-     * (celular fisico o emulador):
-     *   adb reverse tcp:8081 tcp:8081   (auth-service)
-     *   adb reverse tcp:8082 tcp:8082   (alertas-service)
+     * Microservicios propios, desplegados en una instancia EC2 (Amazon Linux 2023)
+     * con Elastic IP fija 52.70.12.24, ejecutandose como servicios systemd con
+     * perfil h2 (base de datos en archivo, sin Oracle):
+     *   auth-service     puerto 8081
+     *   alertas-service  puerto 8082
+     * Trafico por HTTP sin cifrar hacia una IP publica: aceptable para un
+     * proyecto academico, documentado en el README.
      */
-    private const val AUTH_URL = "http://localhost:8081/"
-    private const val ALERTAS_URL = "http://localhost:8082/"
+    private const val AUTH_URL = "http://52.70.12.24:8081/"
+    private const val ALERTAS_URL = "http://52.70.12.24:8082/"
 
     private fun retrofitPara(urlBase: String): Retrofit =
         Retrofit.Builder()

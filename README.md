@@ -106,3 +106,64 @@ git shortlog -sn HEAD
 ```
 
 El archivo `.mailmap` unifica las dos identidades de Git de Camilo Andrés Contreras Silva (`K4m1lo69` y `Camilo Contreras`) en una sola.
+
+## Despliegue y base de datos de esta entrega
+
+### Base de datos: H2 (Oracle queda fuera de esta entrega)
+
+El proyecto está configurado por defecto para Oracle Autonomous Database. Para esta entrega
+Oracle quedó fuera porque el crédito de la cuenta se agotó, y la persistencia no forma parte
+de lo evaluado. Por eso se agregó un perfil `h2`:
+
+- Base de datos en archivo, compartida por `auth-service` y `alertas-service`.
+- Se crea sola al iniciar y siembra las cuadras y un usuario administrador.
+- La configuración de Oracle no se eliminó: se usa al arrancar sin el perfil `h2`.
+
+Variables de entorno (perfil `h2`):
+
+| Variable | Descripción |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `h2` |
+| `JWT_SECRET` | Clave de firma de los tokens, compartida por ambos servicios |
+| `H2_DIR` | Carpeta donde se guarda el archivo de la base |
+| `ADMIN_TELEFONO` | Teléfono del administrador inicial |
+| `ADMIN_CLAVE` | Clave del administrador inicial |
+
+### Arquitectura desplegada
+
+| Servicio | Puerto | Salud |
+|---|---|---|
+| `auth-service` | 8081 | `http://52.70.12.24:8081/api/salud` |
+| `alertas-service` | 8082 | `http://52.70.12.24:8082/api/salud` |
+
+Ambos corren en una instancia EC2 (`alertas-zaror`, t3.small, Amazon Linux 2023) en
+us-east-1 (Virginia), con Elastic IP fija `52.70.12.24`. Los servicios se ejecutan con
+`systemd`, arrancan solos y se reinician si fallan.
+
+### Cómo desplegar
+
+1. Compilar: `cd backend && ./mvnw clean package`
+2. Copiar los `.jar` a la instancia:
+   `scp -i alertas-key.pem <servicio>/target/*.jar ec2-user@52.70.12.24:~/`
+3. En la instancia, crear un archivo de entorno protegido (`chmod 600`) con las variables
+   de la tabla anterior.
+4. Crear una unidad `systemd` por servicio que use ese archivo (`EnvironmentFile=`) y
+   `Restart=on-failure`, luego `sudo systemctl enable --now <servicio>`.
+5. Verificar los endpoints de salud.
+
+Requisitos de la instancia: Java 21 y 1 GB de swap. El grupo de seguridad `alertas-sg`
+permite SSH solo desde la IP del desarrollador y abre los puertos 8081 y 8082.
+
+### Nota de seguridad
+
+La app Android se comunica con el backend por **HTTP sin cifrar** hacia una IP pública.
+Es aceptable para un proyecto académico, pero en producción se debería usar HTTPS con un
+dominio y certificado, y restringir el acceso a los puertos. Por eso el APK declara una
+excepción de tráfico HTTP solo para el host `52.70.12.24`.
+
+### Limitaciones conocidas
+
+- La base H2 es un archivo local de la instancia: si la instancia se elimina, se pierden
+  los datos.
+- El Learner Lab detiene los recursos al terminar la sesión; hay que verificar que la
+  instancia y los servicios vuelvan a levantar.
