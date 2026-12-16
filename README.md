@@ -158,8 +158,7 @@ permite SSH solo desde la IP del desarrollador y abre los puertos 8081 y 8082.
 
 La app Android se comunica con el backend por **HTTP sin cifrar** hacia una IP pública.
 Es aceptable para un proyecto académico, pero en producción se debería usar HTTPS con un
-dominio y certificado, y restringir el acceso a los puertos. Por eso el APK declara una
-excepción de tráfico HTTP solo para el host `52.70.12.24`.
+dominio y certificado, y restringir el acceso a los puertos. Por eso el manifest de la app habilita tráfico HTTP (`usesCleartextTraffic`), sin restringirlo a un host; en producción se limitaría con un `network_security_config`.
 
 ### Limitaciones conocidas
 
